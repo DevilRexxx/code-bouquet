@@ -1,0 +1,1981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Code Bouquet — Digital Flowers That Never Wilt</title>
+  <meta name="description" content="Sending digital flowers that never wilt — built purely out of code. Interactive 3D ASCII-mosaic bouquet of Stargazer lilies, roses, wrapping paper, satin ribbon, and a blue Morpho butterfly." />
+  <meta name="theme-color" content="#000000" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000000;
+      --fg: #e6e9ef;
+      --muted: #5a606d;
+      --kw: #d97c60;
+      --fn: #e3be8a;
+      --num: #d2d7df;
+      --op: #9aa2af;
+      --str: #9ec09a;
+      --mono: "JetBrains Mono", "SF Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--mono);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .stage {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      max-width: 560px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+    }
+
+    @media (min-width: 900px) and (min-aspect-ratio: 11/10) {
+      .stage {
+        max-width: min(520px, 56dvh);
+      }
+    }
+
+    .viewport-wrap {
+      position: relative;
+      flex: 1 1 60%;
+      min-height: 0;
+      width: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .viewport-wrap:active {
+      cursor: grabbing;
+    }
+
+    canvas#bouquetCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .divider-row {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 26px 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    .brand-mark {
+      font-size: clamp(13px, 3.6vw, 16px);
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      color: #eef1f6;
+      white-space: nowrap;
+    }
+
+    .dedication-tag {
+      font-size: clamp(10.5px, 2.7vw, 12px);
+      color: rgba(244, 198, 214, 0.78);
+      letter-spacing: 0.02em;
+      text-align: right;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .code-panel {
+      position: relative;
+      flex: 0 0 36%;
+      min-height: 170px;
+      max-height: 330px;
+      overflow: hidden;
+      padding: 8px 18px 16px 14px;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 13%, #000 88%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 13%, #000 88%, transparent 100%);
+    }
+
+    .code-scroll {
+      will-change: transform;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .code-line {
+      display: flex;
+      align-items: flex-start;
+      font-size: clamp(9.5px, 2.55vw, 11.6px);
+      line-height: 1.48;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .ln {
+      flex: 0 0 34px;
+      text-align: right;
+      padding-right: 12px;
+      color: #3f444f;
+      font-size: 0.92em;
+      user-select: none;
+    }
+
+    .code-text {
+      flex: 1 1 auto;
+      min-width: 0;
+      color: var(--fg);
+    }
+
+    .tok-kw { color: var(--kw); }
+    .tok-fn { color: var(--fn); }
+    .tok-num { color: var(--num); }
+    .tok-op { color: var(--op); }
+    .tok-str { color: var(--str); }
+    .tok-id { color: #d6dbe2; }
+
+    .cursor-block {
+      display: inline-block;
+      width: 0.56em;
+      height: 1.05em;
+      background: #f4f6fa;
+      vertical-align: -0.15em;
+      margin-left: 1px;
+      animation: blink 0.95s steps(2, start) infinite;
+    }
+
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.12; }
+    }
+
+    /* Subtle hover/tap controls — invisible during clean viewing until interaction */
+    .hud {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      z-index: 20;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      pointer-events: none;
+    }
+
+    body.hud-visible .hud,
+    .hud:hover,
+    .hud:focus-within {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .hud-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(14, 14, 18, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #e6e9ef;
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 1;
+      padding: 8px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: border-color 0.2s, background 0.2s, transform 0.15s;
+    }
+
+    .hud-btn:hover {
+      border-color: rgba(242, 166, 198, 0.5);
+      background: rgba(28, 22, 28, 0.88);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+
+    .hud-btn.active {
+      border-color: rgba(102, 196, 255, 0.65);
+      color: #9dd9ff;
+    }
+
+    .hint-pill {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(14, 14, 18, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: rgba(230, 233, 239, 0.76);
+      font-size: 10.5px;
+      letter-spacing: 0.02em;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+      z-index: 15;
+      white-space: nowrap;
+    }
+
+    .hint-pill.show {
+      opacity: 1;
+    }
+
+    /* Personalize Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.74);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 380px;
+      background: #0d0e12;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .modal-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #f3e4eb;
+    }
+
+    .modal-sub {
+      font-size: 11px;
+      color: #8c93a1;
+      line-height: 1.45;
+    }
+
+    .field-label {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 11px;
+      color: #aeb5c2;
+    }
+
+    .field-input {
+      background: #050608;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 8px;
+      padding: 9px 11px;
+      color: #eef1f6;
+      font-family: var(--mono);
+      font-size: 12px;
+      outline: none;
+    }
+
+    .field-input:focus {
+      border-color: rgba(235, 132, 175, 0.7);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .btn-ghost, .btn-primary {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 8px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: #b4bac6;
+    }
+
+    .btn-primary {
+      background: #d86d98;
+      border-color: #e484ab;
+      color: #090608;
+      font-weight: 600;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      background: rgba(22, 24, 30, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #edf0f7;
+      font-size: 11px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s, transform 0.25s;
+      z-index: 60;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body class="hud-visible">
+  <div class="hud" id="hud">
+    <button class="hud-btn" id="btnReplay" title="Replay bloom animation">↻ Replay</button>
+    <button class="hud-btn" id="btnPause" title="Pause / Resume">⏸</button>
+    <button class="hud-btn" id="btnZoom" title="Toggle close-up">🔍 Zoom</button>
+    <button class="hud-btn" id="btnGift" title="Personalize & Share">✉ Share</button>
+  </div>
+
+  <div class="hint-pill" id="hintPill">drag to rotate · scroll / pinch to zoom</div>
+
+  <main class="stage">
+    <section class="viewport-wrap" id="viewportWrap" aria-label="3D digital flower bouquet built with code">
+      <canvas id="bouquetCanvas"></canvas>
+    </section>
+
+    <div class="divider-row">
+      <div class="brand-mark" id="brandMark">devilrexxx.dev</div>
+      <div class="dedication-tag" id="dedicationTag"></div>
+    </div>
+
+    <section class="code-panel" id="codePanel" aria-label="Live procedural bouquet Python source">
+      <div class="code-scroll" id="codeScroll"></div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="giftModal">
+    <div class="modal-card">
+      <div class="modal-title">Send Flowers That Never Wilt</div>
+      <div class="modal-sub">Customize the note or signature and copy a shareable link that replays the full assembly &amp; zoom animation.</div>
+      <label class="field-label">
+        Recipient note (?to=)
+        <input class="field-input" id="inputTo" type="text" maxlength="42" placeholder="e.g. for you — always blooming" />
+      </label>
+      <label class="field-label">
+        Signature (?by=)
+        <input class="field-input" id="inputBy" type="text" maxlength="28" placeholder="devilrexxx.dev" />
+      </label>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="btnModalCancel">Close</button>
+        <button class="btn-primary" id="btnModalCopy">Apply &amp; Copy Link</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. URL Parameters & Personalization
+      // =========================================================================
+      const params = new URLSearchParams(window.location.search);
+      const state = {
+        by: (params.get('by') || 'devilrexxx.dev').trim() || 'devilrexxx.dev',
+        to: (params.get('to') || '').trim(),
+        loop: params.get('loop') === 'true',
+      };
+
+      const brandMarkEl = document.getElementById('brandMark');
+      const dedicationTagEl = document.getElementById('dedicationTag');
+      const updateLabels = () => {
+        brandMarkEl.textContent = state.by;
+        dedicationTagEl.textContent = state.to ? `for ${state.to}` : '';
+      };
+      updateLabels();
+
+      // =========================================================================
+      // 2. Math & Vector Helpers
+      // =========================================================================
+      const TAU = Math.PI * 2;
+      const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+      const DOME_CENTER = [0, 1.84, 0];
+      const ROSE_SIZE = 0.74;
+
+      const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const smoothstep = (e0, e1, x) => {
+        const t = clamp((x - e0) / (e1 - e0), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+      const mixRgb = (c1, c2, t) => [
+        c1[0] + (c2[0] - c1[0]) * t,
+        c1[1] + (c2[1] - c1[1]) * t,
+        c1[2] + (c2[2] - c1[2]) * t,
+      ];
+      const interpTable = (x, xs, ys) => {
+        if (x <= xs[0]) return ys[0];
+        const last = xs.length - 1;
+        if (x >= xs[last]) return ys[last];
+        for (let i = 0; i < last; i++) {
+          if (x <= xs[i + 1]) {
+            const t = (x - xs[i]) / (xs[i + 1] - xs[i]);
+            return ys[i] + (ys[i + 1] - ys[i]) * t;
+          }
+        }
+        return ys[last];
+      };
+
+      const vNorm = (v) => {
+        const len = Math.hypot(v[0], v[1], v[2]) || 1;
+        return [v[0] / len, v[1] / len, v[2] / len];
+      };
+      const vCross = (a, b) => [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+      ];
+      const vDot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+      // Deterministic PRNG for repeatable petal speckles & spread ordering
+      let seedState = 133742;
+      const rand = () => {
+        seedState = (seedState * 1664525 + 1013904223) >>> 0;
+        return seedState / 4294967296;
+      };
+      const hash2 = (a, b) => {
+        const h = Math.sin(a * 127.1 + b * 311.7) * 43758.5453123;
+        return h - Math.floor(h);
+      };
+
+      // Orthonormal flower frame: local Y aligns with axis, rotated by spin
+      const flowerFrame = (axis, spin) => {
+        const up = vNorm(axis);
+        const ref = Math.abs(up[1]) < 0.92 ? [0, 1, 0] : [1, 0, 0];
+        const rx = vNorm(vCross(ref, up));
+        const rz = vNorm(vCross(up, rx));
+        const cs = Math.cos(spin);
+        const sn = Math.sin(spin);
+        return [
+          [rx[0] * cs + rz[0] * sn, rx[1] * cs + rz[1] * sn, rx[2] * cs + rz[2] * sn],
+          up,
+          [rz[0] * cs - rx[0] * sn, rz[1] * cs - rx[1] * sn, rz[2] * cs - rx[2] * sn],
+        ];
+      };
+
+      const transformLocal = (local, origin, frame) => [
+        origin[0] + local[0] * frame[0][0] + local[1] * frame[1][0] + local[2] * frame[2][0],
+        origin[1] + local[0] * frame[0][1] + local[1] * frame[1][1] + local[2] * frame[2][1],
+        origin[2] + local[0] * frame[0][2] + local[1] * frame[1][2] + local[2] * frame[2][2],
+      ];
+
+      // =========================================================================
+      // 3. Material Definitions & Micro-Text Code Tokens
+      // =========================================================================
+      const MAT = {
+        PAPER: 0,
+        PAPER_WRAP: 1,
+        RIBBON: 2,
+        ROSE: 3,
+        LILY: 4,
+        STAMEN: 5,
+        LEAF: 6,
+        MORPHO: 7,
+      };
+
+      const MAT_TOKENS = [
+        '-paper[]',      // PAPER
+        'wrap-',         // PAPER_WRAP (center crease accent)
+        'ribbon[]',      // RIBBON
+        'rose()[]',      // ROSE
+        'lily()bloom[]', // LILY
+        '1010',          // STAMEN
+        'leaf()[]',      // LEAF
+        'morpho[]',      // MORPHO
+      ];
+
+      const MAT_ALPHA = [
+        0.29, // PAPER
+        0.34, // PAPER_WRAP
+        0.46, // RIBBON
+        0.44, // ROSE
+        0.54, // LILY
+        0.52, // STAMEN
+        0.30, // LEAF
+        0.48, // MORPHO
+      ];
+
+      // =========================================================================
+      // 4. Compact Typed-Array Point Cloud Builder
+      // =========================================================================
+      class PointCloud {
+        constructor(cap = 85000) {
+          this.cap = cap;
+          this.count = 0;
+          this.x = new Float32Array(cap);
+          this.y = new Float32Array(cap);
+          this.z = new Float32Array(cap);
+          this.nx = new Float32Array(cap);
+          this.ny = new Float32Array(cap);
+          this.nz = new Float32Array(cap);
+          this.r = new Uint8Array(cap);
+          this.g = new Uint8Array(cap);
+          this.b = new Uint8Array(cap);
+          this.mat = new Uint8Array(cap);
+          this.reveal = new Float32Array(cap); // 0..1 assembly timing
+          this.swirl = new Float32Array(cap);  // random phase for swirl entry
+          this.spacing = new Float32Array(cap); // world spacing for solid macro zoom
+        }
+
+        ensure(extra) {
+          if (this.count + extra <= this.cap) return;
+          const nextCap = Math.max(this.cap * 2, this.count + extra + 16384);
+          const grow = (arr, Ctor) => {
+            const out = new Ctor(nextCap);
+            out.set(arr);
+            return out;
+          };
+          this.x = grow(this.x, Float32Array);
+          this.y = grow(this.y, Float32Array);
+          this.z = grow(this.z, Float32Array);
+          this.nx = grow(this.nx, Float32Array);
+          this.ny = grow(this.ny, Float32Array);
+          this.nz = grow(this.nz, Float32Array);
+          this.r = grow(this.r, Uint8Array);
+          this.g = grow(this.g, Uint8Array);
+          this.b = grow(this.b, Uint8Array);
+          this.mat = grow(this.mat, Uint8Array);
+          this.reveal = grow(this.reveal, Float32Array);
+          this.swirl = grow(this.swirl, Float32Array);
+          this.spacing = grow(this.spacing, Float32Array);
+          this.cap = nextCap;
+        }
+
+        push(px, py, pz, nx, ny, nz, rgb, mat, reveal, spacing = 0.042) {
+          this.ensure(1);
+          const i = this.count++;
+          this.x[i] = px;
+          this.y[i] = py;
+          this.z[i] = pz;
+          this.nx[i] = nx;
+          this.ny[i] = ny;
+          this.nz[i] = nz;
+          this.r[i] = clamp(Math.round(rgb[0]), 0, 255);
+          this.g[i] = clamp(Math.round(rgb[1]), 0, 255);
+          this.b[i] = clamp(Math.round(rgb[2]), 0, 255);
+          this.mat[i] = mat;
+          this.reveal[i] = reveal;
+          this.swirl[i] = rand() * TAU;
+          this.spacing[i] = spacing;
+        }
+
+        addGrid(grid, cols, rows, colors, mat, revealBase, revealSpan, spacing, matGrid = null) {
+          // Compute finite-difference surface normals on grid [rows][cols]
+          this.ensure(rows * cols);
+          for (let ir = 0; ir < rows; ir++) {
+            const rPrev = Math.max(0, ir - 1);
+            const rNext = Math.min(rows - 1, ir + 1);
+            for (let ic = 0; ic < cols; ic++) {
+              const cPrev = Math.max(0, ic - 1);
+              const cNext = Math.min(cols - 1, ic + 1);
+              const idx = ir * cols + ic;
+              const p = grid[idx];
+              if (!p) continue;
+
+              const pU0 = grid[rPrev * cols + ic] || p;
+              const pU1 = grid[rNext * cols + ic] || p;
+              const pV0 = grid[ir * cols + cPrev] || p;
+              const pV1 = grid[ir * cols + cNext] || p;
+
+              const du = [pU1[0] - pU0[0], pU1[1] - pU0[1], pU1[2] - pU0[2]];
+              const dv = [pV1[0] - pV0[0], pV1[1] - pV0[1], pV1[2] - pV0[2]];
+              let n = vCross(du, dv);
+              const nl = Math.hypot(n[0], n[1], n[2]);
+              if (nl > 1e-6) {
+                n = [n[0] / nl, n[1] / nl, n[2] / nl];
+              } else {
+                n = vNorm([p[0], p[1] - 0.5, p[2]]);
+              }
+              const col = colors[idx];
+              const m = matGrid ? matGrid[idx] : mat;
+              const jit = (hash2(ir, ic) - 0.5) * 0.08;
+              const rev = clamp(revealBase + (ir / Math.max(1, rows - 1)) * revealSpan + jit, 0.02, 0.99);
+              this.push(p[0], p[1], p[2], n[0], n[1], n[2], col, m, rev, spacing);
+            }
+          }
+        }
+      }
+
+      // =========================================================================
+      // 5. Bouquet Geometry Generators (Paper, Ribbon, Roses, Lilies, Leaves)
+      // =========================================================================
+      const PAPER_DARK = [96, 56, 68];
+      const PAPER_LIGHT = [184, 134, 148];
+
+      function buildPaper(points) {
+        // Sleek V-shaped florist cone matching video proportions: skirt -> pinched waist -> straight flaring V-cone
+        const stops = [0.0, 0.14, 0.28, 0.48, 0.68, 0.85, 1.0];
+        const radii = [0.92, 0.44, 0.36, 1.06, 1.74, 2.34, 2.84];
+        const heights = [-3.15, -2.48, -1.84, -1.20, -0.58, 0.04, 0.62];
+        const layers = [
+          { corners: 5, turn: 0.20, gap: 0.00, rStart: 0.05, rSpan: 0.38 },
+          { corners: 6, turn: 0.75, gap: 0.07, rStart: 0.12, rSpan: 0.40 },
+        ];
+
+        const cols = 250;
+        const rows = 116;
+
+        for (let l = 0; l < layers.length; l++) {
+          const { corners, turn, gap, rStart, rSpan } = layers[l];
+          const grid = new Array(rows * cols);
+          const colors = new Array(rows * cols);
+          const matGrid = new Uint8Array(rows * cols);
+
+          for (let ir = 0; ir < rows; ir++) {
+            const s = ir / (rows - 1);
+            for (let ic = 0; ic < cols; ic++) {
+              const a = (ic / cols) * TAU;
+              const mod = ((a / TAU) * corners + turn) % 1.0;
+              const wedge = Math.abs(mod * 2 - 1);
+              const q = s * (0.85 + (0.22 - 0.04 * l) * Math.pow(wedge, 1.2));
+              const fold = Math.sin(a * corners * 3 + 1.4 * l) + 0.5 * Math.sin(a * corners * 5 + 2.0);
+
+              let r = interpTable(q, stops, radii) + gap * smoothstep(0.2, 0.8, q);
+              r = r * (1 + 0.036 * fold * smoothstep(0.02, 0.35, q) * (1 - 0.45 * q) + 0.04 * fold * smoothstep(0.12, 0.0, q));
+
+              // Open front V-dip + ruffled back/side collar framing the flowers from behind
+              const frontDip = -0.34 * Math.max(0, Math.cos(a)) * smoothstep(0.55, 1.0, q);
+              const backLift = 0.28 * Math.max(0, -Math.cos(a)) * smoothstep(0.50, 1.0, q);
+              const y = interpTable(q, stops, heights) - 0.08 * l * smoothstep(0.3, 0.9, q) + frontDip + backLift;
+
+              const idx = ir * cols + ic;
+              grid[idx] = [r * Math.sin(a), y, r * Math.cos(a)];
+
+              const waistShadow = 0.45 * Math.exp(-Math.pow((q - 0.28) / 0.07, 2));
+              const frontCrease = 0.08 * Math.exp(-Math.pow(Math.sin(a * 0.5) / 0.14, 2)) * smoothstep(0.32, 0.72, q);
+              const tone = clamp(0.58 + 0.09 * fold + 0.22 * smoothstep(0.35, 1.0, s) - waistShadow + frontCrease, 0, 1);
+              let col = mixRgb(PAPER_DARK, PAPER_LIGHT, tone);
+              col = mixRgb(col, [244, 214, 222], 0.70 * smoothstep(0.965, 0.995, s));
+
+              colors[idx] = col;
+              const inCenterWrap = Math.abs(Math.sin(a)) < 0.11 && Math.cos(a) > 0.85 && q > 0.38 && q < 0.74;
+              matGrid[idx] = inCenterWrap ? MAT.PAPER_WRAP : MAT.PAPER;
+            }
+          }
+
+          points.addGrid(grid, cols, rows, colors, MAT.PAPER, rStart, rSpan, 0.054, matGrid);
+        }
+      }
+
+      function buildRibbon(points) {
+        const RIBBON_DARK = [150, 138, 146];
+        const RIBBON_LIGHT = [245, 236, 240];
+
+        // 1. Cinched waist band around y ≈ -1.84 (tightly outside paper waist r ≈ 0.36..0.44)
+        const bandCols = 110;
+        const bandRows = 22;
+        const bandGrid = new Array(bandRows * bandCols);
+        const bandColsArr = new Array(bandRows * bandCols);
+        for (let ir = 0; ir < bandRows; ir++) {
+          const v = ir / (bandRows - 1) - 0.5;
+          for (let ic = 0; ic < bandCols; ic++) {
+            const a = (ic / bandCols) * TAU;
+            const r = 0.52 + 0.02 * Math.sin(a * 5 + 0.4) + 0.015 * Math.cos(v * Math.PI);
+            const y = -1.84 + v * 0.24 + 0.018 * Math.sin(a * 3);
+            const idx = ir * bandCols + ic;
+            bandGrid[idx] = [r * Math.sin(a), y, r * Math.cos(a)];
+            const tone = 0.54 + 0.38 * Math.cos(v * Math.PI) + 0.10 * Math.sin(a * 2);
+            bandColsArr[idx] = mixRgb(RIBBON_DARK, RIBBON_LIGHT, clamp(tone, 0, 1));
+          }
+        }
+        points.addGrid(bandGrid, bandCols, bandRows, bandColsArr, MAT.RIBBON, 0.20, 0.20, 0.036);
+
+        // 2. Central knot cleanly forward on front-right
+        const knotOrigin = [0.22, -1.80, 0.72];
+        const kRows = 16, kCols = 18;
+        const kGrid = new Array(kRows * kCols);
+        const kColors = new Array(kRows * kCols);
+        for (let ir = 0; ir < kRows; ir++) {
+          const u = (ir / (kRows - 1)) * Math.PI;
+          for (let ic = 0; ic < kCols; ic++) {
+            const v = (ic / (kCols - 1)) * TAU;
+            const rx = 0.14 * Math.sin(u) * Math.cos(v);
+            const ry = 0.12 * Math.cos(u);
+            const rz = 0.12 * Math.sin(u) * Math.sin(v);
+            const idx = ir * kCols + ic;
+            kGrid[idx] = [knotOrigin[0] + rx, knotOrigin[1] + ry, knotOrigin[2] + rz];
+            kColors[idx] = mixRgb(RIBBON_DARK, RIBBON_LIGHT, 0.60 + 0.38 * Math.sin(u));
+          }
+        }
+        points.addGrid(kGrid, kCols, kRows, kColors, MAT.RIBBON, 0.25, 0.18, 0.034);
+
+        // 3. Two bold puffed bow loops clearly in front of the cone waist
+        for (const side of [-1, 1]) {
+          const lRows = 40, lCols = 18;
+          const lGrid = new Array(lRows * lCols);
+          const lColors = new Array(lRows * lCols);
+          for (let ir = 0; ir < lRows; ir++) {
+            const t = (ir / (lRows - 1)) * TAU;
+            for (let ic = 0; ic < lCols; ic++) {
+              const w = ic / (lCols - 1) - 0.5;
+              const loopLen = 0.68;
+              const span = Math.pow(Math.sin(t * 0.5), 1.15);
+              const x = knotOrigin[0] + side * (0.04 + loopLen * span) + w * 0.04 * Math.cos(t);
+              const y = knotOrigin[1] + 0.28 * Math.sin(t) + w * 0.28 * (0.40 + 0.60 * span) + (side > 0 ? 0.16 : 0.08) * span;
+              const z = knotOrigin[2] + 0.32 * span + 0.14 * Math.max(0, Math.sin(t)) - 0.04 * Math.abs(w);
+              const idx = ir * lCols + ic;
+              lGrid[idx] = [x, y, z];
+              const foldShade = 0.50 + 0.40 * span + 0.12 * Math.cos(w * Math.PI * 2);
+              lColors[idx] = mixRgb(RIBBON_DARK, RIBBON_LIGHT, clamp(foldShade, 0, 1));
+            }
+          }
+          points.addGrid(lGrid, lCols, lRows, lColors, MAT.RIBBON, 0.28, 0.20, 0.034);
+        }
+
+        // 4. Two graceful hanging tails outside the lower skirt
+        const tails = [
+          { dx: -0.18, curve: -0.15, len: 1.02, forward: 0.22 },
+          { dx: 0.24, curve: 0.18, len: 1.15, forward: 0.24 },
+        ];
+        for (const tail of tails) {
+          const tRows = 40, tCols = 12;
+          const tGrid = new Array(tRows * tCols);
+          const tColors = new Array(tRows * tCols);
+          for (let ir = 0; ir < tRows; ir++) {
+            const s = ir / (tRows - 1);
+            for (let ic = 0; ic < tCols; ic++) {
+              const w = ic / (tCols - 1) - 0.5;
+              const width = 0.14 * (1 + 0.22 * s);
+              const x = knotOrigin[0] + tail.dx * s + tail.curve * Math.sin(s * 2.1) + w * width;
+              const y = knotOrigin[1] - 0.06 - s * tail.len;
+              const z = knotOrigin[2] + tail.forward * Math.sin(s * 1.9) + 0.36 * s - 0.02 * Math.cos(w * Math.PI);
+              const idx = ir * tCols + ic;
+              tGrid[idx] = [x, y, z];
+              const tone = 0.60 + 0.30 * Math.sin(s * Math.PI) + 0.12 * Math.cos(w * Math.PI * 2);
+              tColors[idx] = mixRgb(RIBBON_DARK, RIBBON_LIGHT, clamp(tone, 0, 1));
+            }
+          }
+          points.addGrid(tGrid, tCols, tRows, tColors, MAT.RIBBON, 0.30, 0.22, 0.034);
+        }
+      }
+
+      // Exact build_rose math matching lines 238–266 of the video!
+      function buildRose(points, axis, light, dark, spin, spacing, lilyDirs, revealBase) {
+        const ax = vNorm(axis);
+        const frame = flowerFrame(ax, spin);
+        const origin = [
+          DOME_CENTER[0] + ax[0] * 1.62,
+          DOME_CENTER[1] + ax[1] * 1.62,
+          DOME_CENTER[2] + ax[2] * 1.62,
+        ];
+        const petals = 17;
+
+        for (let k = 0; k < petals; k++) {
+          const q = k / (petals - 1);
+          const reach = ROSE_SIZE * (0.95 + 0.22 * q);
+          const span = 1.35 - 0.50 * q;
+          const ns = Math.max(7, Math.floor((0.75 * reach) / spacing));
+          const nu = Math.max(7, Math.floor((2 * span * ROSE_SIZE * (0.25 + 0.75 * q)) / spacing));
+
+          const grid = new Array(ns * nu);
+          const colors = new Array(ns * nu);
+
+          for (let ir = 0; ir < ns; ir++) {
+            const s = 0.25 + (0.75 * ir) / (ns - 1);
+            const curl = 0.55 * q * smoothstep(0.62, 1.0, s);
+            const toneBase = smoothstep(0.62, 1.0, s) * (0.85 + 0.15 * q) + 0.08 * Math.sin(k * 2.1);
+
+            for (let ic = 0; ic < nu; ic++) {
+              const u = -1 + (2 * ic) / (nu - 1);
+              const lean = ((3 + 62 * Math.pow(q, 1.15)) * Math.PI) / 180;
+              const edge = 1.0 - 0.20 * Math.pow(Math.abs(u), 2.6);
+
+              let radius = 0.035 + 0.11 * q + reach * s * edge * Math.sin(lean) * 0.80 + 0.11 * curl;
+              radius += 0.03 * u * (1 - 0.4 * q);
+              const height = reach * s * edge * Math.cos(lean) * (1.0 - 0.12 * q) - 0.09 * curl + 0.06 * (1 - q);
+              const angle = GOLDEN * k + u * span;
+
+              const local = [radius * Math.cos(angle), height, radius * Math.sin(angle)];
+              const pos = transformLocal(local, origin, frame);
+              const idx = ir * nu + ic;
+              grid[idx] = pos;
+
+              let col = mixRgb(dark, light, clamp(toneBase, 0, 1));
+              // Occlusion darkening near neighboring lilies
+              const dirFromDome = vNorm([
+                pos[0] - DOME_CENTER[0],
+                pos[1] - DOME_CENTER[1],
+                pos[2] - DOME_CENTER[2],
+              ]);
+              let maxCover = -1;
+              for (let ld = 0; ld < lilyDirs.length; ld++) {
+                const d = vDot(dirFromDome, lilyDirs[ld]);
+                if (d > maxCover) maxCover = d;
+              }
+              const coverShade = 1.0 - 0.28 * smoothstep(Math.cos(0.50), Math.cos(0.18), maxCover);
+              const rimShade = 1.0 - 0.42 * smoothstep(0.70, 1.22, radius / ROSE_SIZE);
+              col = [col[0] * coverShade * rimShade, col[1] * coverShade * rimShade, col[2] * coverShade * rimShade];
+              colors[idx] = col;
+            }
+          }
+          points.addGrid(grid, nu, ns, colors, MAT.ROSE, revealBase + q * 0.08, 0.10, spacing * 1.15);
+        }
+      }
+
+      // Stargazer 6-petal Lily + 6 Curved Stamens + Pistil
+      function buildLily(points, axis, spin, scale, spacing, revealBase) {
+        const ax = vNorm(axis);
+        const frame = flowerFrame(ax, spin);
+        const origin = [
+          DOME_CENTER[0] + ax[0] * 1.88,
+          DOME_CENTER[1] + ax[1] * 1.88,
+          DOME_CENTER[2] + ax[2] * 1.88,
+        ];
+
+        const WHITE_RIM = [242, 236, 240];
+        const PINK_MID = [212, 54, 118];
+        const CRIMSON_VEIN = [164, 24, 80];
+        const LIME_THROAT = [174, 204, 126];
+        const DOT_DARK = [112, 14, 52];
+
+        // 6 broad pointed star petals (inner 3 + outer 3)
+        for (let p = 0; p < 6; p++) {
+          const isInner = p % 2 === 0;
+          const baseAngle = p * (TAU / 6);
+          const length = (isInner ? 1.16 : 1.10) * scale;
+          const maxW = (isInner ? 0.38 : 0.34) * scale;
+          const ns = Math.max(18, Math.floor(length / spacing));
+          const nu = Math.max(11, Math.floor((maxW * 2) / spacing));
+
+          const grid = new Array(ns * nu);
+          const colors = new Array(ns * nu);
+
+          for (let ir = 0; ir < ns; ir++) {
+            const s = ir / (ns - 1);
+            const widthFactor = Math.sin(Math.pow(s, 0.72) * Math.PI) * (1 - 0.12 * Math.pow(s, 3));
+            const archR = length * (0.08 + 0.92 * s);
+            const archH =
+              length * (0.46 * Math.sin(s * 1.35) - 0.24 * Math.pow(Math.max(0, s - 0.45), 1.7)) +
+              (isInner ? 0.05 : -0.02) * scale;
+
+            for (let ic = 0; ic < nu; ic++) {
+              const u = -1 + (2 * ic) / (nu - 1);
+              const lateral = u * maxW * widthFactor;
+              const cup = 0.07 * scale * Math.pow(Math.abs(u), 1.4) * Math.sin(s * Math.PI) - 0.02 * scale * Math.exp(-Math.pow(u / 0.22, 2));
+              const wave = 0.025 * scale * Math.sin(s * 14) * Math.pow(Math.abs(u), 2);
+
+              const r = archR + 0.02 * scale * Math.abs(u);
+              const cs = Math.cos(baseAngle);
+              const sn = Math.sin(baseAngle);
+              const lx = r * cs - lateral * sn;
+              const lz = r * sn + lateral * cs;
+              const ly = archH + cup + wave;
+
+              const idx = ir * nu + ic;
+              grid[idx] = transformLocal([lx, ly, lz], origin, frame);
+
+              // Vibrant magenta-pink interior with crisp white rim & pointed tip
+              const edgeMask = smoothstep(0.68, 0.97, Math.abs(u)) + smoothstep(0.82, 0.99, s) * 0.85;
+              const whiteMix = clamp(edgeMask, 0, 1);
+              const ribMix = Math.exp(-Math.pow(u / 0.28, 2)) * (1 - smoothstep(0.80, 1.0, s));
+              let col = mixRgb(PINK_MID, CRIMSON_VEIN, ribMix * 0.72);
+              col = mixRgb(col, WHITE_RIM, whiteMix);
+              const throatMix = (1 - smoothstep(0.04, 0.24, s)) * Math.exp(-Math.pow(u / 0.38, 2));
+              col = mixRgb(col, LIME_THROAT, throatMix * 0.88);
+
+              if (s > 0.16 && s < 0.78 && Math.abs(u) < 0.72) {
+                const h = hash2(p * 17 + ir * 1.3, ic * 2.1);
+                if (h > 0.905) col = mixRgb(col, DOT_DARK, 0.80);
+                else if (h < 0.032) col = [252, 242, 248];
+              }
+
+              colors[idx] = col;
+            }
+          }
+          points.addGrid(grid, nu, ns, colors, MAT.LILY, revealBase + 0.02, 0.14, spacing);
+        }
+
+        // 6 Delicate Curved Stamens + Crisp Terracotta Anthers + 1 Slender Pistil
+        const FILAMENT_COL = [186, 206, 146];
+        const ANTHER_DARK = [148, 52, 16];
+        const ANTHER_LIGHT = [218, 108, 34];
+
+        for (let st = 0; st < 6; st++) {
+          const ang = (st + 0.5) * (TAU / 6);
+          const cs = Math.cos(ang);
+          const sn = Math.sin(ang);
+          const fLen = 0.62 * scale;
+          const steps = 14;
+          for (let i = 0; i < steps; i++) {
+            const t = i / (steps - 1);
+            const r = 0.03 * scale + fLen * 0.58 * Math.sin(t * 1.28);
+            const h = 0.05 * scale + fLen * (0.76 * t - 0.10 * t * t);
+            const p = transformLocal([r * cs, h, r * sn], origin, frame);
+            points.push(p[0], p[1], p[2], ax[0], ax[1], ax[2], FILAMENT_COL, MAT.STAMEN, revealBase + 0.10 + t * 0.04, spacing * 0.72);
+          }
+          // Compact terracotta-orange oval anther
+          const tipR = 0.03 * scale + fLen * 0.58 * Math.sin(1.28);
+          const tipH = 0.05 * scale + fLen * 0.66;
+          const tipCenter = [tipR * cs, tipH, tipR * sn];
+          const aRows = 4, aCols = 6;
+          const aGrid = new Array(aRows * aCols);
+          const aColsArr = new Array(aRows * aCols);
+          for (let ir = 0; ir < aRows; ir++) {
+            const v = (ir / (aRows - 1) - 0.5) * Math.PI;
+            for (let ic = 0; ic < aCols; ic++) {
+              const u = (ic / (aCols - 1) - 0.5) * Math.PI;
+              const axL = 0.068 * scale * Math.sin(u);
+              const ayL = 0.032 * scale * Math.cos(u) * Math.cos(v);
+              const azL = 0.032 * scale * Math.sin(v);
+              const lx = tipCenter[0] + axL * -sn + azL * cs;
+              const lz = tipCenter[2] + axL * cs + azL * sn;
+              const ly = tipCenter[1] + ayL;
+              const idx = ir * aCols + ic;
+              aGrid[idx] = transformLocal([lx, ly, lz], origin, frame);
+              aColsArr[idx] = mixRgb(ANTHER_DARK, ANTHER_LIGHT, 0.45 + 0.55 * Math.cos(v));
+            }
+          }
+          points.addGrid(aGrid, aCols, aRows, aColsArr, MAT.STAMEN, revealBase + 0.13, 0.04, spacing * 0.72);
+        }
+
+        // Slender central pistil + plum stigma
+        for (let i = 0; i < 12; i++) {
+          const t = i / 11;
+          const h = 0.04 * scale + t * 0.56 * scale;
+          const rad = t > 0.85 ? 0.038 * scale : 0.014 * scale;
+          const col = t > 0.85 ? [116, 62, 92] : [162, 186, 126];
+          for (let k = 0; k < 5; k++) {
+            const a = (k / 5) * TAU;
+            const p = transformLocal([rad * Math.cos(a), h, rad * Math.sin(a)], origin, frame);
+            points.push(p[0], p[1], p[2], ax[0], ax[1], ax[2], col, MAT.STAMEN, revealBase + 0.12, spacing * 0.72);
+          }
+        }
+      }
+
+      function buildLeaf(points, axis, spin, scale, spacing, revealBase) {
+        const ax = vNorm(axis);
+        const frame = flowerFrame(ax, spin);
+        // Tucked deeper inside bouquet dome (1.18) so leaves frame between flowers without ever covering petals!
+        const origin = [
+          DOME_CENTER[0] + ax[0] * 1.18,
+          DOME_CENTER[1] + ax[1] * 1.18,
+          DOME_CENTER[2] + ax[2] * 1.18,
+        ];
+        const LEAF_DARK = [18, 44, 22];
+        const LEAF_LIGHT = [62, 114, 56];
+
+        const ns = 14, nu = 9;
+        const grid = new Array(ns * nu);
+        const colors = new Array(ns * nu);
+
+        for (let ir = 0; ir < ns; ir++) {
+          const s = ir / (ns - 1);
+          const wProfile = Math.sin(Math.pow(s, 0.65) * Math.PI);
+          for (let ic = 0; ic < nu; ic++) {
+            const u = -1 + (2 * ic) / (nu - 1);
+            const r = (0.10 + 0.78 * s) * scale;
+            const lat = u * 0.30 * scale * wProfile;
+            const h = (0.28 * s - 0.14 * s * s + 0.04 * Math.abs(u)) * scale;
+            const idx = ir * nu + ic;
+            grid[idx] = transformLocal([r, h, lat], origin, frame);
+            const tone = 0.25 + 0.55 * s + 0.20 * (1 - Math.abs(u));
+            colors[idx] = mixRgb(LEAF_DARK, LEAF_LIGHT, clamp(tone, 0, 1));
+          }
+        }
+        points.addGrid(grid, nu, ns, colors, MAT.LEAF, revealBase, 0.12, spacing * 1.15);
+      }
+
+      function createBouquetCloud() {
+        const cloud = new PointCloud(125000);
+        buildPaper(cloud);
+        buildRibbon(cloud);
+
+        // Inner foliage shadow core dome (radius 1.48) inside flowers
+        const coreRows = 28, coreCols = 48;
+        const coreGrid = new Array(coreRows * coreCols);
+        const coreColors = new Array(coreRows * coreCols);
+        for (let ir = 0; ir < coreRows; ir++) {
+          const phi = 0.15 + (ir / (coreRows - 1)) * 1.45;
+          for (let ic = 0; ic < coreCols; ic++) {
+            const th = (ic / coreCols) * TAU;
+            const r = 1.48;
+            const idx = ir * coreCols + ic;
+            coreGrid[idx] = [
+              DOME_CENTER[0] + r * Math.sin(phi) * Math.sin(th),
+              DOME_CENTER[1] + r * Math.cos(phi) * 0.92,
+              DOME_CENTER[2] + r * Math.sin(phi) * Math.cos(th),
+            ];
+            coreColors[idx] = [14, 32, 16];
+          }
+        }
+        cloud.addGrid(coreGrid, coreCols, coreRows, coreColors, MAT.LEAF, 0.40, 0.14, 0.085);
+
+        // Hero Stargazer Lily directions (proudly framing front face & full 360° dome)
+        const lilies = [
+          { dir: [-0.04, 0.18, 0.98], spin: 0.38, scale: 1.14, rev: 0.58 }, // Front-center hero star
+          { dir: [0.38, 0.68, 0.62], spin: 1.05, scale: 1.05, rev: 0.64 },  // Upper-right hero
+          { dir: [-0.84, 0.10, 0.53], spin: -0.45, scale: 1.04, rev: 0.60 }, // Left wing
+          { dir: [0.84, 0.08, 0.54], spin: 0.85, scale: 1.02, rev: 0.61 },  // Right wing
+          { dir: [-0.46, 0.72, 0.51], spin: -0.90, scale: 0.98, rev: 0.66 }, // Top-left (butterfly perch)
+          { dir: [0.02, 0.94, 0.34], spin: 0.15, scale: 0.95, rev: 0.68 },  // Crown top
+          { dir: [-0.66, 0.42, -0.62], spin: 0.55, scale: 1.00, rev: 0.65 }, // Back-left
+          { dir: [0.64, 0.44, -0.63], spin: -0.65, scale: 1.00, rev: 0.65 }, // Back-right
+          { dir: [0.0, 0.48, -0.88], spin: 0.22, scale: 0.98, rev: 0.67 },  // Back-center
+        ];
+        const lilyDirs = lilies.map((l) => vNorm(l.dir));
+
+        // Blush & Champagne Roses nestled harmoniously around & between the lilies
+        const PINK_L = [208, 140, 152], PINK_D = [56, 26, 36];
+        const CREAM_L = [214, 196, 152], CREAM_D = [74, 58, 38];
+
+        const roses = [
+          { dir: [-0.22, 0.54, 0.81], light: CREAM_L, dark: CREAM_D, spin: 0.4, rev: 0.50 },
+          { dir: [0.44, 0.34, 0.83], light: PINK_L, dark: PINK_D, spin: 1.8, rev: 0.52 },
+          { dir: [-0.52, 0.34, 0.78], light: PINK_L, dark: PINK_D, spin: 2.5, rev: 0.51 },
+          { dir: [-0.46, -0.06, 0.89], light: CREAM_L, dark: CREAM_D, spin: 0.9, rev: 0.49 },
+          { dir: [0.46, -0.06, 0.89], light: PINK_L, dark: PINK_D, spin: 3.2, rev: 0.49 },
+          { dir: [0.04, -0.22, 0.97], light: PINK_L, dark: PINK_D, spin: 1.1, rev: 0.48 },
+          { dir: [-0.10, 0.84, 0.53], light: PINK_L, dark: PINK_D, spin: 2.1, rev: 0.55 },
+          { dir: [0.24, 0.78, 0.58], light: CREAM_L, dark: CREAM_D, spin: 1.4, rev: 0.55 },
+          { dir: [0.68, 0.54, 0.24], light: CREAM_L, dark: CREAM_D, spin: 0.7, rev: 0.54 },
+          { dir: [-0.70, 0.52, 0.22], light: PINK_L, dark: PINK_D, spin: 2.9, rev: 0.54 },
+          { dir: [0.30, 0.74, -0.58], light: CREAM_L, dark: CREAM_D, spin: 1.3, rev: 0.56 },
+          { dir: [-0.28, 0.72, -0.63], light: PINK_L, dark: PINK_D, spin: 3.9, rev: 0.56 },
+          { dir: [-0.88, 0.24, -0.34], light: PINK_L, dark: PINK_D, spin: 0.6, rev: 0.53 },
+          { dir: [0.88, 0.24, -0.34], light: CREAM_L, dark: CREAM_D, spin: 2.4, rev: 0.53 },
+          { dir: [0.0, 0.16, -0.94], light: PINK_L, dark: PINK_D, spin: 1.7, rev: 0.52 },
+        ];
+
+        for (const r of roses) {
+          buildRose(cloud, r.dir, r.light, r.dark, r.spin, 0.050, lilyDirs, r.rev);
+        }
+
+        // Botanical leaves tucked among roses and rim
+        for (let i = 0; i < 36; i++) {
+          const a = (i / 36) * TAU + (i % 2) * 0.12;
+          const elev = -0.05 + (i % 5) * 0.16;
+          const ax = [Math.cos(a) * Math.cos(elev), Math.sin(elev), Math.sin(a) * Math.cos(elev)];
+          buildLeaf(cloud, ax, a * 1.7, 0.78 + (i % 3) * 0.12, 0.054, 0.44 + (i % 5) * 0.03);
+        }
+
+        for (const l of lilies) {
+          buildLily(cloud, l.dir, l.spin, l.scale, 0.046, l.rev);
+        }
+
+        return cloud;
+      }
+
+      // =========================================================================
+      // 6. Blue Morpho Butterfly Generator (Flapping Wings + Pose)
+      // =========================================================================
+      function createMorphoGeometry() {
+        const pts = [];
+        const MORPHO_EDGE = [14, 24, 52];
+        const MORPHO_MID = [26, 128, 245];
+        const MORPHO_GLOW = [86, 210, 255];
+
+        // Build left & right wings (forewing + hindwing)
+        for (const side of [-1, 1]) {
+          const nu = 28, nv = 34;
+          for (let iv = 0; iv < nv; iv++) {
+            const v = iv / (nv - 1); // 0 = hind bottom, 1 = fore top
+            const fore = smoothstep(0.38, 0.85, v);
+            const wingSpan = lerp(0.34, 0.56, fore) * Math.sin(Math.pow(v, 0.65) * Math.PI * 0.92 + 0.12);
+            const zBody = lerp(-0.34, 0.34, v);
+            for (let iu = 0; iu < nu; iu++) {
+              const u = iu / (nu - 1); // 0 = body hinge, 1 = outer tip
+              const span = u * wingSpan;
+              const edgeScallop = 0.025 * Math.sin(v * 24) * smoothstep(0.75, 1.0, u);
+              const x = side * (0.03 + span + edgeScallop);
+              const z = zBody + u * lerp(-0.12, 0.24, fore);
+              const camber = 0.04 * Math.sin(u * Math.PI);
+
+              const border = smoothstep(0.78, 0.96, u) + smoothstep(0.88, 1.0, v) * 0.55;
+              let col = mixRgb(MORPHO_MID, MORPHO_GLOW, Math.sin(u * Math.PI * 0.85) * 0.82);
+              col = mixRgb(col, MORPHO_EDGE, clamp(border, 0, 1));
+              if (u > 0.92 && Math.abs(Math.sin(v * 34)) > 0.88) col = [178, 222, 255];
+
+              pts.push({ side, x, y: camber, z, col });
+            }
+          }
+        }
+        // Thorax + antennae (side = 0)
+        for (let i = 0; i < 12; i++) {
+          const t = i / 11 - 0.5;
+          pts.push({ side: 0, x: 0, y: 0.02, z: t * 0.44, col: [22, 26, 36] });
+        }
+        for (const s of [-1, 1]) {
+          for (let i = 1; i <= 6; i++) {
+            const t = i / 6;
+            pts.push({ side: 0, x: s * 0.08 * t, y: 0.06 + 0.05 * t, z: 0.22 + 0.16 * t, col: [40, 48, 64] });
+          }
+        }
+        return pts;
+      }
+
+      // =========================================================================
+      // 7. Ambient Sparkling Stardust Trail (Attached to Morpho Flight)
+      // =========================================================================
+      const TRAIL_COUNT = 780;
+      const trailSeeds = Array.from({ length: TRAIL_COUNT }, (_, i) => ({
+        phase: (i / TRAIL_COUNT),
+        rx: (rand() - 0.5) * 1.1,
+        ry: (rand() - 0.5) * 0.9,
+        rz: (rand() - 0.5) * 1.1,
+        tint: rand(),
+        speed: 0.7 + rand() * 0.9,
+      }));
+
+      // =========================================================================
+      // 8. Live-Typed Syntax-Highlighted Python Source Panel
+      // =========================================================================
+      const CODE_SEGMENTS = [
+        {
+          startLine: 313,
+          lines: [
+            "    radii = (0.95, 0.42, 0.36, 1.34, 2.16, 2.76, 3.18)",
+            "    heights = (-3.15, -2.42, -1.70, -1.10, -0.58, 0.02, 0.62)",
+            "    for layer, (corners, turn, gap) in enumerate(((5, 0.2, 0.0), (6, 0.75, 0.09))):",
+            "        a = np.linspace(0, TAU, int(TAU * 2.5 / spacing), endpoint=False)[None]",
+            "        s = np.linspace(0, 1, int(6.4 / spacing))[:, None]",
+            "        wedge = np.abs(((a / TAU * corners + turn) % 1.0) * 2 - 1)",
+            "        q = s * (0.84 + (0.25 - 0.05 * layer) * wedge ** 1.2)",
+            "        fold = np.sin(a * corners * 3 + 1.4 * layer) + 0.5 * np.sin(a * corners * 5 + 2.0)",
+            "        r = np.interp(q, stops, radii) + gap * smoothstep(0.2, 0.8, q)",
+            "        r = r * (1 + 0.040 * fold * smoothstep(0.02, 0.35, q) * (1 - 0.45 * q) + 0.05 * fold * smoothstep(0.12, 0.0, q))",
+            "        y = np.interp(q, stops, heights) - 0.10 * layer * smoothstep(0.3, 0.9, q)",
+            "        grid = np.stack([r * np.sin(a), y, r * np.cos(a)], axis=-1)",
+            "        tone = 0.62 + 0.10 * fold + 0.22 * smoothstep(0.35, 1.0, s) - 0.45 * np.exp(-((q - 0.14) / 0.06) ** 2)",
+            "        color = mix(rgb(PAPER_DARK), rgb(PAPER_LIGHT), np.clip(tone, 0, 1))",
+            "        color = mix(color, rgb((255, 226, 232)), 0.75 * smoothstep(0.975, 0.99, s))",
+            "        nrm = sheet_normals(grid)",
+            "        order = spread_order(*grid.shape[:2])",
+            "        keep = (order * 7.0) % 1.0 < 1.15 * r / 2.9",
+            "        for rows in np.array_split(np.arange(grid.shape[0]), 14):",
+            "            for cols in np.array_split(np.arange(grid.shape[1]), 24):",
+            "                part = np.ix_(rows, cols)",
+            "                mask = keep[part]",
+            "                points.add(grid[part][mask], nrm[part][mask], color[part][mask], PAPER_M, order[part][mask])",
+            "                middle = a[0, cols].mean()",
+            "                inner = q[part].mean() < 0.70",
+            "                points.close((math.sin(middle), 0.0, math.cos(middle)) if inner else (0.0, 0.0, 0.0), -0.15)",
+          ],
+        },
+        {
+          startLine: 238,
+          lines: [
+            "def build_rose(points: Points, axis, light, dark, spin, spacing, lily_dirs, kept: list[np.ndarray]) -> None:",
+            "    frame = flower_frame(axis, spin)",
+            "    origin = DOME_CENTER + axis * 1.60",
+            "    petals = 17",
+            "    for k in range(petals):",
+            "        q = k / (petals - 1)",
+            "        reach = ROSE_SIZE * (0.95 + 0.22 * q)",
+            "        span = 1.35 - 0.50 * q",
+            "        ns = max(6, int(0.75 * reach / spacing))",
+            "        nu = max(6, int(2 * span * ROSE_SIZE * (0.25 + 0.75 * q) / spacing))",
+            "        s = np.linspace(0.25, 1.0, ns)[:, None]",
+            "        u = np.linspace(-1, 1, nu)[None]",
+            "        lean = math.radians(3 + 62 * q ** 1.15)",
+            "        curl = 0.55 * q * smoothstep(0.62, 1.0, s)",
+            "        edge = 1.0 - 0.20 * np.abs(u) ** 2.6",
+            "        radius = 0.035 + 0.11 * q + reach * s * edge * math.sin(lean) * 0.80 + 0.11 * curl",
+            "        radius = radius + 0.03 * u * (1 - 0.4 * q)",
+            "        height = reach * s * edge * math.cos(lean) * (1.0 - 0.12 * q) - 0.09 * curl + 0.06 * (1 - q)",
+            "        angle = GOLDEN * k + u * span",
+            "        local = np.stack([radius * np.cos(angle), height, radius * np.sin(angle)], axis=-1)",
+            "        pos = origin + local @ frame",
+            "        tone = smoothstep(0.62, 1.0, s) * (0.85 + 0.15 * q) + 0.08 * math.sin(k * 2.1)",
+            "        color = mix(rgb(dark), rgb(light), np.clip(tone, 0, 1))",
+            "        cover = (normalize(pos - DOME_CENTER) @ lily_dirs.T).max(axis=-1)",
+            "        color = color * (1.0 - 0.28 * smoothstep(math.cos(0.50), math.cos(0.18), cover))[..., None]",
+            "        color = color * (1.0 - 0.45 * smoothstep(0.70, 1.22, radius / ROSE_SIZE))[..., None]",
+            "        keep = kept[k].reshape(pos.shape[:2]) if kept else np.ones(pos.shape[:2], bool)",
+            "        points.add(pos[keep], sheet_normals(pos)[keep], color[keep], ROSE_M, spread_order(*pos.shape[:2])[keep])",
+            "    points.close(axis, -0.60)",
+          ],
+        },
+        {
+          startLine: 184,
+          lines: [
+            "def build_lily(points: Points, axis, spin, scale, spacing) -> None:",
+            "    frame = flower_frame(axis, spin)",
+            "    origin = DOME_CENTER + axis * 1.62",
+            "    for p in range(6):",
+            "        s = np.linspace(0.0, 1.0, int(1.16 * scale / spacing))[:, None]",
+            "        u = np.linspace(-1.0, 1.0, int(0.74 * scale / spacing))[None]",
+            "        width = np.sin(s ** 0.72 * math.pi) * (1.0 - 0.12 * s ** 3)",
+            "        edge_mask = smoothstep(0.56, 0.96, np.abs(u)) + 0.85 * smoothstep(0.76, 0.98, s)",
+            "        color = mix(rgb(LILY_PINK), rgb(LILY_WHITE), np.clip(edge_mask, 0, 1))",
+            "        points.add(pos, sheet_normals(pos), color, LILY_M, spread_order(*pos.shape[:2]))",
+            "    build_stamens(points, origin, frame, scale, STAMEN_M)",
+            "    morpho.hover(DOME_CENTER + (-0.52, 1.32, 0.65), flap=math.sin(t * 9.0))",
+          ],
+        },
+      ];
+
+      const KEYWORDS = new Set(['def', 'for', 'in', 'if', 'else', 'return', 'None', 'bool', 'list', 'and', 'or']);
+      const FUNCTIONS = new Set([
+        'build_rose', 'build_lily', 'build_stamens', 'flower_frame', 'smoothstep', 'sheet_normals',
+        'spread_order', 'mix', 'rgb', 'normalize', 'enumerate', 'range', 'max', 'int', 'hover',
+      ]);
+
+      function highlightPython(text) {
+        const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const tokenRe = /([A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?|[()[\]{}:.,+\-*/%@=<>]+|\s+)/g;
+        let out = '';
+        let m;
+        while ((m = tokenRe.exec(text)) !== null) {
+          const tok = m[0];
+          if (/^\s+$/.test(tok)) {
+            out += tok;
+          } else if (KEYWORDS.has(tok)) {
+            out += `<span class="tok-kw">${tok}</span>`;
+          } else if (FUNCTIONS.has(tok)) {
+            out += `<span class="tok-fn">${tok}</span>`;
+          } else if (/^\d/.test(tok)) {
+            out += `<span class="tok-num">${tok}</span>`;
+          } else if (/^[A-Za-z_]/.test(tok)) {
+            out += `<span class="tok-id">${tok}</span>`;
+          } else {
+            out += `<span class="tok-op">${escapeHtml(tok)}</span>`;
+          }
+        }
+        return out;
+      }
+
+      const codePanelEl = document.getElementById('codePanel');
+      const codeScrollEl = document.getElementById('codeScroll');
+
+      // Render code timeline cleanly synchronized to animation progress
+      let lastSegIdx = -1;
+      let lastVisibleChar = -1;
+
+      function updateCodePanel(tSec) {
+        // Segment 0 (wrapping paper): 0.0 -> 6.6s
+        // Segment 1 (build_rose): 6.6 -> 13.4s
+        // Segment 2 (build_lily + morpho): 13.4s+
+        let segIdx = 0;
+        let localT = tSec;
+        if (tSec >= 13.4) {
+          segIdx = 2;
+          localT = tSec - 13.4;
+        } else if (tSec >= 6.6) {
+          segIdx = 1;
+          localT = tSec - 6.6;
+        }
+
+        const seg = CODE_SEGMENTS[segIdx];
+        const totalChars = seg.lines.reduce((acc, l) => acc + l.length, 0);
+        // Start with top ~11 lines visible and type through the rest just like the video
+        const preChars = seg.lines.slice(0, segIdx === 0 ? 10 : 5).reduce((a, l) => a + l.length, 0);
+        const charsPerSec = segIdx === 0 ? 120 : segIdx === 1 ? 155 : 105;
+        const typedChars = Math.min(totalChars, Math.floor(preChars + localT * charsPerSec));
+
+        if (segIdx === lastSegIdx && typedChars === lastVisibleChar) return;
+        lastSegIdx = segIdx;
+        lastVisibleChar = typedChars;
+
+        let remaining = typedChars;
+        let html = '';
+        let activeLineIdx = 0;
+
+        for (let i = 0; i < seg.lines.length; i++) {
+          const line = seg.lines[i];
+          const lineNum = seg.startLine + i;
+          if (remaining <= 0) break;
+
+          if (remaining >= line.length) {
+            remaining -= line.length;
+            const isLastFullyTyped = remaining === 0 || i === seg.lines.length - 1;
+            const cursor = isLastFullyTyped && typedChars < totalChars ? '<span class="cursor-block"></span>' : '';
+            const endCursor = i === seg.lines.length - 1 && typedChars >= totalChars ? '<span class="cursor-block"></span>' : '';
+            html += `<div class="code-line"><span class="ln">${lineNum}</span><span class="code-text">${highlightPython(line)}${cursor || endCursor}</span></div>`;
+            activeLineIdx = i;
+          } else {
+            const slice = line.slice(0, remaining);
+            remaining = 0;
+            html += `<div class="code-line"><span class="ln">${lineNum}</span><span class="code-text">${highlightPython(slice)}<span class="cursor-block"></span></span></div>`;
+            activeLineIdx = i;
+          }
+        }
+
+        codeScrollEl.innerHTML = html;
+
+        // Scroll code panel smoothly so active typing line stays nicely inside viewport
+        const lineNodes = codeScrollEl.children;
+        const panelH = codePanelEl.clientHeight;
+        if (lineNodes[activeLineIdx]) {
+          const targetBottom = lineNodes[activeLineIdx].offsetTop + lineNodes[activeLineIdx].offsetHeight;
+          const offset = Math.max(0, targetBottom - (panelH - 34));
+          codeScrollEl.style.transform = `translate3d(0, ${-offset}px, 0)`;
+        }
+      }
+
+      // =========================================================================
+      // 9. Screen-Space ASCII/Code Mosaic Renderer + Glyph Sprite Atlas
+      // =========================================================================
+      const canvas = document.getElementById('bouquetCanvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const viewportWrap = document.getElementById('viewportWrap');
+
+      const ALL_CHARS = Array.from(new Set(MAT_TOKENS.join('').split(''))).join('');
+      const CHAR_INDEX = new Map();
+      for (let i = 0; i < ALL_CHARS.length; i++) CHAR_INDEX.set(ALL_CHARS[i], i);
+
+      let viewW = 0, viewH = 0, dpr = 1;
+      let cellW = 5, cellH = 7;
+      let cols = 120, rows = 100;
+      let zBuf = new Float32Array(0);
+      let rBuf = new Uint8Array(0);
+      let gBuf = new Uint8Array(0);
+      let bBuf = new Uint8Array(0);
+      let mBuf = new Uint8Array(0);
+      let litBuf = new Float32Array(0);
+
+      // Crisp offscreen monospace glyph sprite sheet (1 row of ALL_CHARS in white)
+      const glyphSheet = document.createElement('canvas');
+      const glyphCtx = glyphSheet.getContext('2d');
+
+      function buildGlyphSheet() {
+        const cw = Math.max(1, Math.round(cellW * dpr));
+        const ch = Math.max(1, Math.round(cellH * dpr));
+        glyphSheet.width = cw * ALL_CHARS.length;
+        glyphSheet.height = ch;
+        glyphCtx.clearRect(0, 0, glyphSheet.width, glyphSheet.height);
+        glyphCtx.fillStyle = '#ffffff';
+        glyphCtx.font = `600 ${Math.round(ch * 0.92)}px "JetBrains Mono", "SF Mono", monospace`;
+        glyphCtx.textAlign = 'center';
+        glyphCtx.textBaseline = 'middle';
+        for (let i = 0; i < ALL_CHARS.length; i++) {
+          glyphCtx.fillText(ALL_CHARS[i], (i + 0.5) * cw, ch * 0.53);
+        }
+      }
+
+      function resizeCanvas() {
+        const rect = viewportWrap.getBoundingClientRect();
+        viewW = Math.max(240, Math.floor(rect.width));
+        viewH = Math.max(240, Math.floor(rect.height));
+        dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+
+        // Keep character cell size ~5x7 on mobile/video scale for crisp readable words
+        cellW = Math.max(4, Math.round(clamp(viewW / 108, 4, 6)));
+        cellH = Math.round(cellW * 1.38);
+
+        cols = Math.ceil(viewW / cellW);
+        rows = Math.ceil(viewH / cellH);
+        const total = cols * rows;
+        zBuf = new Float32Array(total);
+        rBuf = new Uint8Array(total);
+        gBuf = new Uint8Array(total);
+        bBuf = new Uint8Array(total);
+        mBuf = new Uint8Array(total);
+        litBuf = new Float32Array(total);
+
+        buildGlyphSheet();
+      }
+
+      // =========================================================================
+      // 10. Scene Initialization & Camera / Interaction State
+      // =========================================================================
+      const cloud = createBouquetCloud();
+      const morphoPts = createMorphoGeometry();
+
+      const cam = {
+        userControlled: false,
+        manualZoom: null,
+        yaw: 0.0,
+        pitch: 0.16,
+        velYaw: 0,
+        velPitch: 0,
+        dist: 13.4,
+        target: [0, 0.28, 0],
+      };
+
+      let animTime = 0;
+      let paused = false;
+      let forceZoomMacro = false;
+
+      // Light directions
+      const L1 = vNorm([-0.42, 0.78, 0.46]);
+      const L2 = vNorm([0.64, 0.36, -0.32]);
+
+      function getMorphoPose(t) {
+        // Flies clearly in front of bouquet from left -> spirals across assembly -> circles crown -> perches top-left lily
+        if (t < 3.6) {
+          const u = t / 3.6;
+          const ang = lerp(-1.15, 1.35, u);
+          const rad = lerp(3.4, 2.95, smoothstep(0.0, 0.85, u));
+          return {
+            pos: [
+              Math.sin(ang) * rad,
+              lerp(0.5, 3.45, smoothstep(0.05, 0.92, u)) + 0.35 * Math.sin(u * 5.2),
+              Math.cos(ang) * rad + 0.95,
+            ],
+            yaw: ang + 1.35,
+            pitch: -0.25 + 0.18 * Math.cos(u * 4),
+            roll: 0.22 * Math.sin(u * 5),
+            flapFreq: 18.0,
+          };
+        } else if (t < 7.2) {
+          const u = (t - 3.6) / 3.6;
+          const angle = lerp(0.95, -0.78, u);
+          return {
+            pos: [Math.sin(angle) * 2.85, 3.65 + 0.38 * Math.sin(u * Math.PI), Math.cos(angle) * 2.55],
+            yaw: angle - 1.35,
+            pitch: -0.22,
+            roll: -0.18,
+            flapFreq: 15.0,
+          };
+        } else {
+          // Perched/fluttering visibly above upper-left lily in front-left crown!
+          const flutter = Math.sin(t * 2.2);
+          return {
+            pos: [-1.56 + 0.08 * Math.sin(t * 0.9), 3.46 + 0.07 * flutter, 2.22 + 0.06 * Math.cos(t * 0.8)],
+            yaw: 0.45 + 0.14 * Math.sin(t * 0.6),
+            pitch: -0.52 + 0.06 * flutter,
+            roll: -0.22,
+            flapFreq: 7.5,
+          };
+        }
+      }
+
+      // Compute camera parameters along video timeline (0 -> 16s loop/hold)
+      function computeTimelineCamera(t) {
+        let zoomMix = 0;
+        if (forceZoomMacro) {
+          zoomMix = 1;
+        } else if (t >= 6.7 && t < 9.1) {
+          zoomMix = smoothstep(6.7, 9.1, t);
+        } else if (t >= 9.1 && t < 12.6) {
+          zoomMix = 1.0;
+        } else if (t >= 12.6 && t < 15.0) {
+          zoomMix = 1.0 - smoothstep(12.6, 15.0, t);
+        }
+
+        const autoYaw = 0.16 * Math.sin(t * 0.34) - 0.04 * zoomMix;
+        const targetDist = lerp(13.4, 4.45, zoomMix);
+        // Aim macro zoom directly onto the front-center Stargazer lily & adjacent roses!
+        const targetPos = [
+          lerp(0.0, -0.05, zoomMix),
+          lerp(0.28, 2.15, zoomMix),
+          lerp(0.0, 1.95, zoomMix),
+        ];
+
+        return { zoomMix, autoYaw, targetDist, targetPos };
+      }
+
+      // =========================================================================
+      // 11. Main Frame Renderer
+      // =========================================================================
+      function renderFrame(t) {
+        const totalCells = cols * rows;
+        zBuf.fill(1e9);
+
+        const tl = computeTimelineCamera(t);
+        if (!cam.userControlled) {
+          cam.yaw = tl.autoYaw;
+          cam.pitch = lerp(0.16, 0.10, tl.zoomMix);
+          cam.dist = tl.targetDist;
+          cam.target = tl.targetPos;
+        } else {
+          cam.yaw += cam.velYaw;
+          cam.pitch = clamp(cam.pitch + cam.velPitch, -0.55, 1.15);
+          cam.velYaw *= 0.92;
+          cam.velPitch *= 0.92;
+          if (forceZoomMacro) {
+            cam.dist = lerp(cam.dist, 4.45, 0.12);
+            cam.target = [-0.05, lerp(cam.target[1], 2.15, 0.12), lerp(cam.target[2], 1.95, 0.12)];
+          }
+        }
+
+        const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+        const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+        const focal = Math.min(viewW * 1.56, viewH * 1.38);
+        const halfW = viewW * 0.5;
+        const halfH = viewH * 0.5;
+        const invCellW = 1 / cellW;
+        const invCellH = 1 / cellH;
+
+        const morphoPose = getMorphoPose(t);
+
+        // Project a single 3D point in bouquet space into screen mosaic cell grid
+        const projectAndSplat = (wx, wy, wz, nx, ny, nz, pr, pg, pb, mat, lit, splatR) => {
+          // Translate relative to target
+          const dx = wx - cam.target[0];
+          const dy = wy - cam.target[1];
+          const dz = wz - cam.target[2];
+
+          // Rotate around Y (yaw): +Z points toward viewer
+          const rx = dx * cy - dz * sy;
+          const rz0 = dx * sy + dz * cy;
+          // Rotate around X (pitch): positive pitch looks slightly down from +Y,+Z
+          const ry = dy * cp - rz0 * sp;
+          const vz = dy * sp + rz0 * cp;
+          const depth = cam.dist - vz;
+
+          if (depth <= 0.35) return;
+          const invZ = focal / depth;
+          const sx = halfW + rx * invZ;
+          const sy2 = halfH - ry * invZ;
+
+          const cc = Math.floor(sx * invCellW);
+          const cr = Math.floor(sy2 * invCellH);
+          if (cc < -2 || cc >= cols + 2 || cr < -2 || cr >= rows + 2) return;
+
+          // Rotate normal for view-space lighting (+Z faces camera)
+          const rnx = nx * cy - nz * sy;
+          const rnz0 = nx * sy + nz * cy;
+          const rny = ny * cp - rnz0 * sp;
+          const rnz = ny * sp + rnz0 * cp;
+
+          // Two-light botanical shading
+          const d1 = Math.max(0, rnx * L1[0] + rny * L1[1] + rnz * L1[2]);
+          const d2 = Math.max(0, rnx * L2[0] + rny * L2[1] + rnz * L2[2]);
+          const rim = Math.pow(1 - Math.abs(rnz), 2.4) * 0.16;
+          const shade = clamp(0.46 + 0.56 * d1 + 0.18 * d2 + rim, 0.24, 1.12);
+
+          const fr = clamp(pr * shade, 0, 238);
+          const fg = clamp(pg * shade, 0, 238);
+          const fb = clamp(pb * shade, 0, 238);
+
+          const minC = Math.max(0, cc - (splatR === 2 ? 1 : 0));
+          const maxC = Math.min(cols - 1, cc + (splatR >= 1 ? 1 : 0));
+          const minR = Math.max(0, cr - (splatR === 2 ? 1 : 0));
+          const maxR = Math.min(rows - 1, cr + (splatR >= 1 ? 1 : 0));
+
+          for (let rr = minR; rr <= maxR; rr++) {
+            const rowOff = rr * cols;
+            for (let c2 = minC; c2 <= maxC; c2++) {
+              const idx = rowOff + c2;
+              if (depth < zBuf[idx]) {
+                zBuf[idx] = depth;
+                rBuf[idx] = fr;
+                gBuf[idx] = fg;
+                bBuf[idx] = fb;
+                mBuf[idx] = mat;
+                litBuf[idx] = lit;
+              }
+            }
+          }
+        };
+
+        // 1. Project bouquet points with butterfly assembly condensation
+        const count = cloud.count;
+        const assembleEnd = 3.85;
+        const mpx = morphoPose.pos[0], mpy = morphoPose.pos[1], mpz = morphoPose.pos[2];
+        const dustParticles = [];
+
+        for (let i = 0; i < count; i++) {
+          const rev = cloud.reveal[i];
+          const tStart = rev * 2.55;
+          const prog = t >= assembleEnd ? 1 : smoothstep(tStart, tStart + 1.05, t);
+          if (prog <= 0.01) continue;
+
+          let wx = cloud.x[i];
+          let wy = cloud.y[i];
+          let wz = cloud.z[i];
+          let pr = cloud.r[i], pg = cloud.g[i], pb = cloud.b[i];
+
+          if (prog < 0.88) {
+            // Uncondensed particle swirling smoothly from the butterfly's dust trail -> render as glowing stardust!
+            if ((i & 1) === 1) continue; // Keep stardust airy and crisp
+            const invP = 1 - prog;
+            const swirlAng = cloud.swirl[i] + invP * 5.0;
+            const spread = Math.pow(invP, 1.55);
+            wx = lerp(mpx, wx, prog) + Math.cos(swirlAng) * 1.45 * spread;
+            wy = lerp(mpy, wy, prog) + (Math.sin(swirlAng * 0.7) * 0.70 - 0.35) * spread;
+            wz = lerp(mpz, wz, prog) + Math.sin(swirlAng) * 1.45 * spread;
+
+            const dx = wx - cam.target[0], dy = wy - cam.target[1], dz = wz - cam.target[2];
+            const rx = dx * cy - dz * sy;
+            const rz0 = dx * sy + dz * cy;
+            const ry = dy * cp - rz0 * sp;
+            const depth = cam.dist - (dy * sp + rz0 * cp);
+            if (depth > 0.4) {
+              const invZ = focal / depth;
+              const spark = Math.pow(invP, 0.75);
+              dustParticles.push(
+                halfW + rx * invZ,
+                halfH - ry * invZ,
+                Math.round(lerp(pr, 210, spark * 0.82)),
+                Math.round(lerp(pg, 224, spark * 0.82)),
+                Math.round(lerp(pb, 248, spark * 0.85)),
+                prog
+              );
+            }
+            continue;
+          }
+
+          let splatR = 0;
+          const approxPx = (cloud.spacing[i] * focal) / Math.max(1.8, cam.dist - 1.5);
+          if (approxPx > cellW * 1.75) splatR = 2;
+          else if (approxPx > cellW * 0.78) splatR = 1;
+
+          projectAndSplat(
+            wx, wy, wz,
+            cloud.nx[i], cloud.ny[i], cloud.nz[i],
+            pr, pg, pb,
+            cloud.mat[i], 1.0, splatR
+          );
+        }
+
+        // 2. Project Blue Morpho Butterfly with live flapping wings
+        const flap = 0.28 + 0.68 * Math.sin(t * morphoPose.flapFreq);
+        const mcYaw = Math.cos(morphoPose.yaw), msYaw = Math.sin(morphoPose.yaw);
+        const mcPit = Math.cos(morphoPose.pitch), msPit = Math.sin(morphoPose.pitch);
+        const mScale = 1.32;
+        const morphoSplat = cam.dist < 6.5 ? 1 : 0;
+
+        for (let i = 0; i < morphoPts.length; i++) {
+          const mp = morphoPts[i];
+          let lx = mp.x * mScale;
+          let ly = mp.y * mScale;
+          const lz = mp.z * mScale;
+
+          if (mp.side !== 0) {
+            const angle = mp.side * flap;
+            const cf = Math.cos(angle), sf = Math.sin(angle);
+            const nx = lx * cf - ly * sf;
+            const ny = lx * sf + ly * cf;
+            lx = nx;
+            ly = ny;
+          }
+
+          // Pitch then yaw
+          const py = ly * mcPit - lz * msPit;
+          const pz = ly * msPit + lz * mcPit;
+          const wx = mpx + lx * mcYaw + pz * msYaw;
+          const wz = mpz - lx * msYaw + pz * mcYaw;
+          const wy = mpy + py;
+
+          projectAndSplat(wx, wy, wz, 0, 0.7, 0.7, mp.col[0], mp.col[1], mp.col[2], MAT.MORPHO, 1.0, morphoSplat);
+        }
+
+        // 3. Draw background + screen-locked mosaic cells + sparkling floating dust
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        const cwPx = Math.max(1, Math.round(cellW * dpr));
+        const chPx = Math.max(1, Math.round(cellH * dpr));
+
+        // Draw colored mosaic rectangles first
+        for (let ir = 0; ir < rows; ir++) {
+          const rowOff = ir * cols;
+          const py = ir * cellH;
+          for (let ic = 0; ic < cols; ic++) {
+            const idx = rowOff + ic;
+            if (zBuf[idx] > 1e8) continue;
+            ctx.fillStyle = `rgb(${rBuf[idx]},${gBuf[idx]},${bBuf[idx]})`;
+            ctx.fillRect(ic * cellW, py, cellW, cellH);
+          }
+        }
+
+        // Overlay crisp monospace micro-code tokens from pre-baked glyph sprite sheet
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        for (let ir = 0; ir < rows; ir++) {
+          const rowOff = ir * cols;
+          const dy = ir * chPx;
+          for (let ic = 0; ic < cols; ic++) {
+            const idx = rowOff + ic;
+            if (zBuf[idx] > 1e8) continue;
+            const mat = mBuf[idx];
+            const token = MAT_TOKENS[mat];
+            const charIdx = (ic + ir * 3) % token.length;
+            const ch = token[charIdx];
+            const glyphIdx = CHAR_INDEX.get(ch);
+            if (glyphIdx === undefined) continue;
+
+            ctx.globalAlpha = MAT_ALPHA[mat];
+            ctx.drawImage(
+              glyphSheet,
+              glyphIdx * cwPx, 0, cwPx, chPx,
+              ic * cwPx, dy, cwPx, chPx
+            );
+          }
+        }
+        ctx.globalAlpha = 1;
+
+        // Draw swirling assembly stardust particles cleanly over background
+        if (dustParticles.length > 0) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          for (let k = 0; k < dustParticles.length; k += 6) {
+            const px = dustParticles[k], py = dustParticles[k + 1];
+            const dr = dustParticles[k + 2], dg = dustParticles[k + 3], db = dustParticles[k + 4];
+            const a = clamp(dustParticles[k + 5] * 1.1, 0.25, 0.9);
+            ctx.fillStyle = `rgba(${dr},${dg},${db},${a.toFixed(2)})`;
+            ctx.fillRect(px, py, 1.8, 1.8);
+          }
+        }
+
+        // 4. Butterfly glowing particle trail during opening flight (0 -> 4.6s)
+        if (t < 4.8) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          const fadeOut = 1 - smoothstep(3.2, 4.8, t);
+          for (let i = 0; i < TRAIL_COUNT; i++) {
+            const s = trailSeeds[i];
+            const age = ((t * s.speed * 0.45 + s.phase) % 1.0);
+            const pastT = Math.max(0, t - age * 1.45);
+            const pastPose = getMorphoPose(pastT);
+
+            const wx = pastPose.pos[0] + s.rx * (0.25 + age * 1.8);
+            const wy = pastPose.pos[1] + s.ry * (0.25 + age * 1.5) - age * 0.7;
+            const wz = pastPose.pos[2] + s.rz * (0.25 + age * 1.8);
+
+            const dx = wx - cam.target[0], dy = wy - cam.target[1], dz = wz - cam.target[2];
+            const rx = dx * cy - dz * sy;
+            const rz0 = dx * sy + dz * cy;
+            const ry = dy * cp - rz0 * sp;
+            const depth = cam.dist - (dy * sp + rz0 * cp);
+            if (depth <= 0.4) continue;
+
+            const invZ = focal / depth;
+            const px = halfW + rx * invZ;
+            const py = halfH - ry * invZ;
+            const alpha = (1 - age) * fadeOut * 0.82;
+            if (alpha <= 0.03) continue;
+
+            ctx.fillStyle = s.tint > 0.45
+              ? `rgba(110, 198, 255, ${alpha.toFixed(2)})`
+              : `rgba(244, 212, 228, ${alpha.toFixed(2)})`;
+            const sz = age < 0.35 ? 2.1 : 1.5;
+            ctx.fillRect(px, py, sz, sz);
+          }
+        }
+      }
+
+      // =========================================================================
+      // 12. Interactive Orbit, Zoom & HUD Controls
+      // =========================================================================
+      let hudTimer = null;
+      const hintPill = document.getElementById('hintPill');
+
+      function showHudTemporarily() {
+        document.body.classList.add('hud-visible');
+        clearTimeout(hudTimer);
+        hudTimer = setTimeout(() => {
+          if (!document.getElementById('giftModal').classList.contains('open')) {
+            document.body.classList.remove('hud-visible');
+          }
+        }, 3200);
+      }
+
+      window.addEventListener('mousemove', showHudTemporarily, { passive: true });
+      window.addEventListener('touchstart', showHudTemporarily, { passive: true });
+      setTimeout(() => {
+        hintPill.classList.add('show');
+        setTimeout(() => hintPill.classList.remove('show'), 3200);
+        showHudTemporarily();
+      }, 4200);
+
+      // Pointer drag & pinch zoom on bouquet canvas
+      const activePointers = new Map();
+      let lastPinchDist = 0;
+
+      viewportWrap.addEventListener('pointerdown', (e) => {
+        viewportWrap.setPointerCapture(e.pointerId);
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        cam.userControlled = true;
+        cam.velYaw = 0;
+        cam.velPitch = 0;
+        showHudTemporarily();
+      });
+
+      viewportWrap.addEventListener('pointermove', (e) => {
+        const prev = activePointers.get(e.pointerId);
+        if (!prev) return;
+        const dx = e.clientX - prev.x;
+        const dy = e.clientY - prev.y;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePointers.size === 1) {
+          cam.velYaw = -dx * 0.0065;
+          cam.velPitch = dy * 0.005;
+          cam.yaw += cam.velYaw;
+          cam.pitch = clamp(cam.pitch + cam.velPitch, -0.55, 1.15);
+        } else if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (lastPinchDist > 0) {
+            cam.dist = clamp(cam.dist * (lastPinchDist / Math.max(10, d)), 3.2, 16.5);
+          }
+          lastPinchDist = d;
+        }
+      });
+
+      const endPointer = (e) => {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) lastPinchDist = 0;
+      };
+      viewportWrap.addEventListener('pointerup', endPointer);
+      viewportWrap.addEventListener('pointercancel', endPointer);
+
+      viewportWrap.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        cam.userControlled = true;
+        forceZoomMacro = false;
+        btnZoom.classList.remove('active');
+        cam.dist = clamp(cam.dist + e.deltaY * 0.008, 3.2, 16.5);
+        showHudTemporarily();
+      }, { passive: false });
+
+      // HUD Buttons
+      const btnReplay = document.getElementById('btnReplay');
+      const btnPause = document.getElementById('btnPause');
+      const btnZoom = document.getElementById('btnZoom');
+      const btnGift = document.getElementById('btnGift');
+
+      btnReplay.addEventListener('click', () => {
+        animTime = 0;
+        paused = false;
+        forceZoomMacro = false;
+        cam.userControlled = false;
+        cam.velYaw = 0;
+        cam.velPitch = 0;
+        btnPause.textContent = '⏸';
+        btnZoom.classList.remove('active');
+        lastSegIdx = -1;
+        lastVisibleChar = -1;
+      });
+
+      btnPause.addEventListener('click', () => {
+        paused = !paused;
+        btnPause.textContent = paused ? '▶' : '⏸';
+      });
+
+      btnZoom.addEventListener('click', () => {
+        forceZoomMacro = !forceZoomMacro;
+        btnZoom.classList.toggle('active', forceZoomMacro);
+        if (!forceZoomMacro) {
+          cam.userControlled = false;
+        }
+      });
+
+      // Personalize Modal
+      const giftModal = document.getElementById('giftModal');
+      const inputTo = document.getElementById('inputTo');
+      const inputBy = document.getElementById('inputBy');
+      const toast = document.getElementById('toast');
+
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2200);
+      }
+
+      btnGift.addEventListener('click', () => {
+        inputTo.value = state.to;
+        inputBy.value = state.by;
+        giftModal.classList.add('open');
+      });
+
+      document.getElementById('btnModalCancel').addEventListener('click', () => {
+        giftModal.classList.remove('open');
+      });
+
+      giftModal.addEventListener('click', (e) => {
+        if (e.target === giftModal) giftModal.classList.remove('open');
+      });
+
+      document.getElementById('btnModalCopy').addEventListener('click', async () => {
+        state.to = inputTo.value.trim();
+        state.by = inputBy.value.trim() || 'devilrexxx.dev';
+        updateLabels();
+
+        const nextUrl = new URL(window.location.href);
+        if (state.to) nextUrl.searchParams.set('to', state.to);
+        else nextUrl.searchParams.delete('to');
+        if (state.by !== 'devilrexxx.dev') nextUrl.searchParams.set('by', state.by);
+        else nextUrl.searchParams.delete('by');
+        window.history.replaceState({}, '', nextUrl.toString());
+
+        try {
+          await navigator.clipboard.writeText(nextUrl.toString());
+          showToast('Share link copied');
+        } catch {
+          showToast('Updated dedication');
+        }
+        giftModal.classList.remove('open');
+      });
+
+      // =========================================================================
+      // 13. Animation Loop
+      // =========================================================================
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      let lastTs = performance.now();
+      function tick(now) {
+        const dt = Math.min(0.05, (now - lastTs) * 0.001);
+        lastTs = now;
+
+        if (!paused) {
+          animTime += dt;
+          if (state.loop && animTime > 16.5) {
+            animTime = 0;
+            lastSegIdx = -1;
+          }
+        }
+
+        renderFrame(animTime);
+        updateCodePanel(animTime);
+        requestAnimationFrame(tick);
+      }
+
+      // Support ?t=sec&pause=true for instant snapshot testing or sharing a moment
+      if (params.has('t')) {
+        const jumpT = parseFloat(params.get('t'));
+        if (!Number.isNaN(jumpT)) {
+          animTime = Math.max(0, jumpT);
+        }
+      }
+      if (params.get('pause') === 'true') {
+        paused = true;
+        btnPause.textContent = '▶';
+        document.body.classList.remove('hud-visible');
+      }
+
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
