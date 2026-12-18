@@ -37,16 +37,16 @@
 
 ## 🧬 Procedural Token Mosaic
 
-Every 3D surface projects onto a screen-locked monospace Z-buffer grid with dual directional + rim botanical lighting and adaptive multi-cell splatting:
+Every 3D surface projects onto a ~146-column screen-locked monospace Z-buffer grid with dual directional + rim botanical lighting, interior hole-closing, and single-pass `Uint32Array` `ImageData` glyph compositing for smooth 60 FPS performance:
 
 | Element | Code Token | Procedural Geometry |
 | --- | --- | --- |
 | **Stargazer Lilies** | `lily()bloom[]` | 6-petal star geometry (3 inner, 3 outer), recurved tips, lime throat, magenta midrib, white margins, papillae freckles |
 | **Stamens & Pistil** | `1010` | 6 curved filaments with terracotta-orange anthers + central stigma |
-| **Blush & Champagne Roses** | `rose()[]` | 17 golden-angle spiral petals (`GOLDEN`) with edge curl and neighbor occlusion shading |
-| **Wrapping Paper** | `-paper[]` / `wrap-` | Dual folded conical sheets (5-corner & 6-corner pleats), cinched waist crease, blush top rim |
+| **Blush & Champagne Roses** | `rose()[]` | 21 golden-angle spiral petals (`GOLDEN`) with edge curl and neighbor occlusion shading |
+| **Wrapping Paper** | `-paper[]` / `wrap-` | Dual folded conical sheets (5-corner & 6-corner pleats), inner pleated tissue lining, cinched waist crease, blush top rim |
 | **Satin Ribbon & Bow** | `ribbon[]` | Cinched waist band, central knot, puffed loops, and draped ribbon tails |
-| **Botanical Foliage** | `leaf()[]` | Inner moss cushion dome + 36 arching emerald-green leaves |
+| **Botanical Foliage** | `leaf()[]` | Inner moss cushion dome + 40 arching emerald-green leaves |
 | **Blue Morpho Butterfly** | `morpho[]` | Iridescent cobalt-cyan flapping wings with dark outer border speckles |
 
 ---
