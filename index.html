@@ -1136,48 +1136,119 @@
       }
 
       // =========================================================================
-      // 6. Blue Morpho Butterfly Generator
+      // 6. Realistic Blue Morpho Butterfly (Separate Forewings, Hindwings, Veins, Iridescence)
       // =========================================================================
       function createMorphoGeometry() {
         const pts = [];
-        const MORPHO_EDGE = [14, 24, 52];
-        const MORPHO_MID = [26, 128, 245];
-        const MORPHO_GLOW = [86, 210, 255];
+        const MORPHO_BASE = [14, 58, 178];
+        const MORPHO_MID = [24, 146, 250];
+        const MORPHO_GLOW = [82, 218, 255];
+        const MORPHO_BORDER = [10, 14, 28];
 
         for (const side of [-1, 1]) {
-          const nu = 24, nv = 28;
-          for (let iv = 0; iv < nv; iv++) {
-            const v = iv / (nv - 1);
-            const fore = smoothstep(0.38, 0.85, v);
-            const wingSpan = lerp(0.34, 0.56, fore) * Math.sin(Math.pow(v, 0.65) * Math.PI * 0.92 + 0.12);
-            const zBody = lerp(-0.34, 0.34, v);
-            for (let iu = 0; iu < nu; iu++) {
-              const u = iu / (nu - 1);
-              const span = u * wingSpan;
-              const edgeScallop = 0.025 * Math.sin(v * 24) * smoothstep(0.75, 1.0, u);
-              const x = side * (0.03 + span + edgeScallop);
-              const z = zBody + u * lerp(-0.12, 0.24, fore);
-              const camber = 0.04 * Math.sin(u * Math.PI);
+          // 1. Upper Forewing — sweeping broad triangular Morpho silhouette
+          const fu = 26, fv = 22;
+          for (let iv = 0; iv < fv; iv++) {
+            const v = iv / (fv - 1); // 0 = inner trailing edge, 1 = leading costal edge
+            for (let iu = 0; iu < fu; iu++) {
+              const u = iu / (fu - 1); // 0 = thorax hinge, 1 = outer wing tip
+              const reach = lerp(0.32, 0.72, Math.pow(v, 0.72)) * (1 - 0.14 * Math.pow(v, 5));
+              const span = u * reach;
+              const scallop = 0.014 * Math.sin(v * Math.PI * 5) * smoothstep(0.84, 1.0, u);
+              const x = side * (0.036 + span + scallop);
+              // Sweeps gracefully forward-upward at leading edge, with clean gap behind for hindwing notch
+              const z = lerp(-0.04, 0.36, v) + u * lerp(-0.08, 0.32, Math.pow(v, 0.85)) - 0.05 * Math.pow(u, 2) * (1 - v);
+              const camber = 0.032 * Math.sin(u * Math.PI) + 0.015 * Math.sin(v * Math.PI);
 
-              const border = smoothstep(0.78, 0.96, u) + smoothstep(0.88, 1.0, v) * 0.55;
-              let col = mixRgb(MORPHO_MID, MORPHO_GLOW, Math.sin(u * Math.PI * 0.85) * 0.82);
-              col = mixRgb(col, MORPHO_EDGE, clamp(border, 0, 1));
-              if (u > 0.92 && Math.abs(Math.sin(v * 34)) > 0.88) col = [178, 222, 255];
+              // Wing veins & dark velvety border + white apex dots
+              const vein = Math.pow(Math.max(0, Math.cos((v * 5.2 - u * 0.6) * Math.PI)), 16) * smoothstep(0.15, 0.75, u) * 0.42;
+              const costalDark = smoothstep(0.88, 1.0, v) * 0.85;
+              const outerDark = smoothstep(0.76, 0.96, u);
+              const border = clamp(Math.max(outerDark, costalDark), 0, 1);
 
-              pts.push({ side, x, y: camber, z, col });
+              let col = mixRgb(MORPHO_BASE, MORPHO_MID, smoothstep(0.08, 0.48, u));
+              col = mixRgb(col, MORPHO_GLOW, Math.sin(u * Math.PI * 0.82) * Math.sin(v * Math.PI * 0.9) * 0.78);
+              col = mixRgb(col, MORPHO_BORDER, clamp(border + vein * 0.45, 0, 1));
+
+              // Soft pale spots inside outer velvety black border (Morpho menelaus markings)
+              if (u > 0.83 && u < 0.92 && Math.abs(Math.sin(v * Math.PI * 4.5)) > 0.92) {
+                col = [188, 220, 250];
+              }
+
+              pts.push({ side, x, y: camber, z, nx: 0, ny: 1, nz: 0, col, isWing: true });
+            }
+          }
+
+          // 2. Lower Hindwing — rounded scalloped teardrop fan separated by distinct wing notch
+          const hu = 22, hv = 20;
+          for (let iv = 0; iv < hv; iv++) {
+            const v = iv / (hv - 1); // 0 = inner abdominal edge, 1 = upper edge tucked slightly under forewing
+            for (let iu = 0; iu < hu; iu++) {
+              const u = iu / (hu - 1); // 0 = thorax base, 1 = outer scalloped rim
+              const angle = lerp(-1.38, 0.14, v); // fans backward & outward
+              const maxR = 0.48 * Math.sin(Math.pow(v, 0.68) * Math.PI * 0.88 + 0.18);
+              const scallop = 0.022 * Math.sin(v * Math.PI * 5.0) * smoothstep(0.78, 1.0, u);
+              const rad = u * (maxR + scallop);
+              const x = side * (0.032 + Math.cos(angle) * rad);
+              const z = -0.04 + Math.sin(angle) * rad;
+              const camber = 0.024 * Math.sin(u * Math.PI) - 0.014; // slightly beneath forewing!
+
+              const vein = Math.pow(Math.max(0, Math.cos(v * 5.0 * Math.PI)), 16) * smoothstep(0.18, 0.78, u) * 0.40;
+              const outerDark = smoothstep(0.72, 0.95, u);
+              let col = mixRgb(MORPHO_BASE, MORPHO_MID, smoothstep(0.10, 0.52, u));
+              col = mixRgb(col, MORPHO_GLOW, Math.sin(u * Math.PI * 0.75) * 0.68);
+              col = mixRgb(col, MORPHO_BORDER, clamp(outerDark + vein * 0.45, 0, 1));
+              if (u > 0.81 && u < 0.90 && Math.abs(Math.sin(v * Math.PI * 4.5)) > 0.93) {
+                col = [180, 214, 246];
+              }
+
+              pts.push({ side, x, y: camber, z, nx: 0, ny: 1, nz: 0, col, isWing: true });
             }
           }
         }
-        for (let i = 0; i < 12; i++) {
-          const t = i / 11 - 0.5;
-          pts.push({ side: 0, x: 0, y: 0.02, z: t * 0.44, col: [22, 26, 36] });
-        }
-        for (const s of [-1, 1]) {
-          for (let i = 1; i <= 6; i++) {
-            const t = i / 6;
-            pts.push({ side: 0, x: s * 0.08 * t, y: 0.06 + 0.05 * t, z: 0.22 + 0.16 * t, col: [40, 48, 64] });
+
+        // 3. Detailed Dark Velvet Thorax, Head & Segmented Abdomen (clear center body line)
+        for (let i = 0; i < 18; i++) {
+          const t = i / 17; // 0 = tail tip, 1 = head
+          const z = lerp(-0.34, 0.24, t);
+          const rad = t > 0.78 ? 0.030 : t > 0.48 ? 0.038 : lerp(0.014, 0.032, t / 0.48);
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * TAU;
+            pts.push({
+              side: 0,
+              x: rad * Math.cos(a),
+              y: 0.02 + rad * Math.sin(a) * 0.7,
+              z,
+              nx: Math.cos(a),
+              ny: Math.sin(a),
+              nz: 0.2,
+              col: t > 0.52 ? [28, 32, 44] : [18, 22, 32],
+              isWing: false,
+            });
           }
         }
+
+        // 4. Graceful Curved Antennae with tiny clubbed tips
+        for (const s of [-1, 1]) {
+          for (let i = 1; i <= 9; i++) {
+            const t = i / 9;
+            const ax = s * (0.018 + 0.13 * Math.pow(t, 1.35));
+            const ay = 0.035 + 0.075 * Math.sin(t * 1.4);
+            const az = 0.24 + 0.22 * t;
+            pts.push({
+              side: 0,
+              x: ax,
+              y: ay,
+              z: az,
+              nx: 0,
+              ny: 0.7,
+              nz: 0.7,
+              col: t > 0.85 ? [72, 82, 104] : [36, 42, 56],
+              isWing: false,
+            });
+          }
+        }
+
         return pts;
       }
 
@@ -1501,26 +1572,36 @@
               lerp(0.2, 2.85, smoothstep(0.05, 0.92, u)) + 0.32 * Math.sin(u * 5.2),
               Math.cos(ang) * rad + 0.85,
             ],
-            yaw: ang + 1.35,
-            pitch: -0.25 + 0.18 * Math.cos(u * 4),
-            flapFreq: 18.0,
+            yaw: ang + 1.15,
+            pitch: -0.62 + 0.15 * Math.cos(u * 4),
+            roll: -0.22 * Math.sin(u * 3),
+            flapFreq: 17.0,
+            flapBase: 0.34,
+            flapAmp: 0.62,
           };
         } else if (t < 7.2) {
           const u = (t - 3.6) / 3.6;
           const angle = lerp(0.95, -0.78, u);
           return {
-            pos: [Math.sin(angle) * 2.55, 3.05 + 0.35 * Math.sin(u * Math.PI), Math.cos(angle) * 2.25],
-            yaw: angle - 1.35,
-            pitch: -0.22,
-            flapFreq: 15.0,
+            pos: [Math.sin(angle) * 2.45, 3.22 + 0.28 * Math.sin(u * Math.PI), Math.cos(angle) * 2.25],
+            yaw: angle - 0.55,
+            pitch: -0.84,
+            roll: 0.22,
+            flapFreq: 14.0,
+            flapBase: 0.42,
+            flapAmp: 0.46,
           };
         } else {
-          const flutter = Math.sin(t * 2.2);
+          // Perched gracefully on top-left lily in classic open-wing butterfly showcase pose
+          const flutter = Math.sin(t * 2.0);
           return {
-            pos: [-1.38 + 0.08 * Math.sin(t * 0.9), 2.88 + 0.07 * flutter, 2.02 + 0.06 * Math.cos(t * 0.8)],
-            yaw: 0.46 + 0.14 * Math.sin(t * 0.6),
-            pitch: -0.50 + 0.06 * flutter,
-            flapFreq: 7.5,
+            pos: [-1.36 + 0.05 * Math.sin(t * 0.85), 2.94 + 0.05 * flutter, 2.15 + 0.04 * Math.cos(t * 0.8)],
+            yaw: 0.22 + 0.08 * Math.sin(t * 0.55),
+            pitch: -0.94 + 0.05 * flutter,
+            roll: -0.18,
+            flapFreq: 6.0,
+            flapBase: 0.44,
+            flapAmp: 0.30,
           };
         }
       }
@@ -1711,11 +1792,12 @@
           );
         }
 
-        // 2. Project Blue Morpho Butterfly
-        const flap = 0.28 + 0.68 * Math.sin(t * morphoPose.flapFreq);
+        // 2. Project Blue Morpho Butterfly with per-wing flapping normals & metallic iridescence
+        const flap = morphoPose.flapBase + morphoPose.flapAmp * Math.sin(t * morphoPose.flapFreq);
         const mcYaw = Math.cos(morphoPose.yaw), msYaw = Math.sin(morphoPose.yaw);
         const mcPit = Math.cos(morphoPose.pitch), msPit = Math.sin(morphoPose.pitch);
-        const mScale = 1.24;
+        const mcRol = Math.cos(morphoPose.roll || 0), msRol = Math.sin(morphoPose.roll || 0);
+        const mScale = 1.04;
         const morphoSplat = cam.dist < 6.5 ? 1 : 0;
 
         for (let i = 0; i < morphoPts.length; i++) {
@@ -1723,6 +1805,7 @@
           let lx = mp.x * mScale;
           let ly = mp.y * mScale;
           const lz = mp.z * mScale;
+          let lnx = mp.nx, lny = mp.ny, lnz = mp.nz;
 
           if (mp.side !== 0) {
             const angle = mp.side * flap;
@@ -1731,15 +1814,43 @@
             const ny = lx * sf + ly * cf;
             lx = nx;
             ly = ny;
+
+            const rnx = lnx * cf - lny * sf;
+            const rny = lnx * sf + lny * cf;
+            lnx = rnx;
+            lny = rny;
           }
 
-          const py = ly * mcPit - lz * msPit;
-          const pz = ly * msPit + lz * mcPit;
-          const wx = mpx + lx * mcYaw + pz * msYaw;
-          const wz = mpz - lx * msYaw + pz * mcYaw;
-          const wy = mpy + py;
+          // Roll around Z
+          const rx1 = lx * mcRol - ly * msRol;
+          const ry1 = lx * msRol + ly * mcRol;
+          const rnx1 = lnx * mcRol - lny * msRol;
+          const rny1 = lnx * msRol + lny * mcRol;
 
-          projectAndSplat(wx, wy, wz, 0, 0.7, 0.7, mp.col[0], mp.col[1], mp.col[2], MAT.MORPHO, morphoSplat);
+          // Pitch around X
+          const py = ry1 * mcPit - lz * msPit;
+          const pz = ry1 * msPit + lz * mcPit;
+          const pny = rny1 * mcPit - lnz * msPit;
+          const pnz = rny1 * msPit + lnz * mcPit;
+
+          // Yaw around Y
+          const wx = mpx + rx1 * mcYaw + pz * msYaw;
+          const wz = mpz - rx1 * msYaw + pz * mcYaw;
+          const wy = mpy + py;
+          const wnx = rnx1 * mcYaw + pnz * msYaw;
+          const wnz = -rnx1 * msYaw + pnz * mcYaw;
+          const wny = pny;
+
+          // Metallic iridescence boost when wing surface faces light/camera
+          let cr = mp.col[0], cg = mp.col[1], cb = mp.col[2];
+          if (mp.isWing && cb > 120) {
+            const irid = Math.pow(Math.max(0, wnz * 0.7 + wny * 0.6), 1.6);
+            cr = clamp(cr + irid * 22, 0, 255);
+            cg = clamp(cg + irid * 38, 0, 255);
+            cb = clamp(cb + irid * 25, 0, 255);
+          }
+
+          projectAndSplat(wx, wy, wz, wnx, wny, wnz, cr, cg, cb, MAT.MORPHO, morphoSplat);
         }
 
         // 3. Fast interior 4-neighbor hole-closer (eliminates pinholes on curved petals & paper without blurring silhouettes!)
